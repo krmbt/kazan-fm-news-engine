@@ -523,7 +523,10 @@ def extract(http, entry, source, cfg, now):
     tree = lhtml.fromstring(decode_html(data))
     for node in tree.xpath('//iframe | //nav | //footer | //aside | //figcaption'):
         node.drop_tree()
-    doc = trafilatura.bare_extraction(tree, url=url, with_metadata=True, include_comments=False, include_tables=False, favor_precision=True)
+    # Publishers in UTC+3 date their stories "tomorrow" for the last hours of a UTC day: allow one day ahead.
+    dates = {'extensive_search': True, 'original_date': True, 'max_date': (now + timedelta(days=1)).strftime('%Y-%m-%d')}
+    doc = trafilatura.bare_extraction(tree, url=url, with_metadata=True, include_comments=False, include_tables=False, favor_precision=True,
+                                      date_extraction_params=dates)
     if not doc:
         raise Rejected('extraction_failed')
     # The publisher's own headline (RSS/listing) is preferred over page titles with site suffixes.

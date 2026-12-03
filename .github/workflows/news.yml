@@ -1,0 +1,70 @@
+name: News and Pages
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: kazan-news-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    env:
+      XDG_DATA_HOME: ${{ github.workspace }}/.cache/models
+      XDG_CACHE_HOME: ${{ github.workspace }}/.cache/model-downloads
+      ARGOS_DEVICE_TYPE: cpu
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: .cache/models
+          key: argos-en-ru-v1
+      - uses: actions/cache/restore@v4
+        with:
+          path: .cache/articles
+          key: articles-${{ github.run_id }}
+          restore-keys: articles-
+      - name: Install libraries
+        run: pip install -r requirements-dev.txt
+      - name: Tests
+        run: python -m pytest -q
+      - name: Install optional offline translator
+        continue-on-error: true
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-translation.txt
+          python setup_translation.py
+      - name: Aggregate and validate
+        env:
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          python -c "import os,yaml; p='config.yaml'; c=yaml.safe_load(open(p)); owner,repo=os.environ['REPOSITORY'].split('/'); c['site_url']=f'https://{owner}.github.io/{repo}'; open(p,'w').write(yaml.safe_dump(c,allow_unicode=True))"
+          python engine.py --cache .cache/articles
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .cache/articles
+          key: articles-${{ github.run_id }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+          retention-days: 1
+      - name: Deploy validated feed
+        id: deployment
+        uses: actions/deploy-pages@v4
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}

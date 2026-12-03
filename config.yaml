@@ -1,0 +1,45 @@
+# Подробности и примеры: README.md. Все значения можно менять здесь.
+site_url: https://krmbt.github.io/kazan-fm-news-engine
+max_age_hours: 48
+max_summary_chars: 650
+max_summary_words: 90
+max_items: 20
+# Первые 6 записей hostcaster.xml попадут в Host-Caster.
+update_minutes: 30 # Также измените cron в .github/workflows/news.yml
+requests_per_source: 16
+request_delay_seconds: 2
+translation: true # Офлайн Argos en -> ru; при отсутствии модели статья пропускается.
+category_weights: {rap_ru: 40, rap_world: 20, news: 20, cars: 10, tech: 10}
+favorite_artists:
+  - Kai Angel
+  - 9mice
+  - OBLADAET
+  - Boulevard Depo
+  - Big Baby Tape
+  - FRIENDLY THUG 52 NGG
+  - LIL KRYSTALLL
+  - Playboi Carti
+  - Ken Carson
+  - Destroy Lonely
+  - Yeat
+international_artists: [Playboi Carti, Ken Carson, Destroy Lonely, Yeat, Kendrick Lamar, Drake, Travis Scott, Tyler, Kanye, ASAP Rocky]
+preferred_topics: [рэп, рэпер, альбом, хип-хоп, концерт, клип, коллаборац, фестивал, искусственный интеллект, спорткар, Porsche, Ferrari, Lamborghini]
+blocked_topics: [прогноз погоды, погодной опасности, промокод, партнерский материал, партнёрский материал, на правах рекламы, гороскоп, заявил лавров, заявил песков]
+music_keywords: [рэп, рэпер, хип-хоп, альбом, трек, сингл, концерт, фестивал, лейбл, rap, rapper, hip-hop, album, mixtape, single, tour, label]
+international_keywords: [billboard, spotify, grammy, грэмми, pitchfork, rolling stone, американск, британск]
+sources:
+  - {name: The Flow, url: 'https://the-flow.ru/news', kind: html, link_pattern: '^https://the-flow\.ru/news/[^/?]+$', category: rap_ru, language: ru, enabled: true}
+  - {name: Афиша Daily, url: 'https://daily.afisha.ru/export/rss/google_newsstand/', kind: rss, category: news, language: ru, enabled: true}
+  - {name: The Blueprint, url: 'https://theblueprint.ru/rss', kind: rss, category: news, language: ru, enabled: false, note: 'RSS работает, но извлечение часто возвращает служебный текст; отключён до специального адаптера'}
+  - {name: Motor, url: 'https://motor.ru/exports/rss', kind: rss, category: cars, language: ru, enabled: false, note: 'RSS работает, оригиналы возвращают auth-controller; обход авторизации не используется'}
+  - {name: Колёса, url: 'https://www.kolesa.ru/export/rss.xml', kind: rss, category: cars, language: ru, enabled: true}
+  - {name: 3DNews, url: 'https://3dnews.ru/news/rss/', kind: rss, category: tech, language: ru, enabled: true}
+  - {name: Интерфакс, url: 'https://www.interfax.ru/rss.asp', kind: rss, category: news, language: ru, enabled: true}
+  - {name: Pitchfork, url: 'https://pitchfork.com/feed/feed-news/rss', kind: rss, category: rap_world, language: en, enabled: true}
+  - {name: The Verge, url: 'https://www.theverge.com/rss/index.xml', kind: rss, category: tech, language: en, enabled: true}
+  # Ниже источники, проверенные, но не допущенные в автоматическую публикацию.
+  - {name: РБК, url: 'https://rssexport.rbc.ru/rbcnews/news/30/full.rss', kind: rss, category: news, language: ru, enabled: false, note: 'Даты RSS могут расходиться с датами оригинала; условия перепечатки требуют отдельной проверки'}
+  - {name: DTF, url: 'https://dtf.ru/rss/all', kind: rss, category: tech, language: ru, enabled: false, note: 'Смешанная редакционная и пользовательская лента; нужен проверенный список авторов'}
+  - {name: Rap.ru, url: 'https://www.rap.ru/rss', kind: rss, category: rap_ru, language: ru, enabled: false, note: 'RSS 404; сайт перешёл на другую структуру'}
+  - {name: Complex, url: 'https://www.complex.com/rss', kind: rss, category: rap_world, language: en, enabled: false, note: 'RSS 404; не подтверждён стабильный разрешённый адаптер'}
+  - {name: Google News, url: 'https://news.google.com/rss/search?q=Kai+Angel+when:2d&hl=ru&gl=RU&ceid=RU:ru', kind: rss, category: rap_ru, language: ru, enabled: false, note: 'Лента работает, но ссылки-посредники не считаются оригиналами; обход кодирования не используется'}

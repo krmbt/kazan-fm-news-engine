@@ -1,0 +1,7 @@
+requests>=2.32,<3
+feedparser>=6.0,<7
+trafilatura>=2.0,<3
+PyYAML>=6,<7
+defusedxml>=0.7,<1
+protego>=0.4,<1
+langdetect==1.0.9

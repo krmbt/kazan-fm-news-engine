@@ -197,6 +197,7 @@ def russian(text):
 def translate(text):
     try:
         import argostranslate.translate
+        logging.getLogger('argostranslate.utils').setLevel(logging.WARNING)
         langs = argostranslate.translate.get_installed_languages()
         en = next(x for x in langs if x.code == 'en')
         ru = next(x for x in langs if x.code == 'ru')
@@ -422,7 +423,7 @@ def run(cfg, output, cache):
         hosts.add(host[4:] if host.startswith('www.') else 'www.' + host)
     http = HTTP(hosts, cfg['request_delay_seconds'])
     cache.mkdir(parents=True, exist_ok=True)
-    key = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode() + Path(__file__).read_bytes()).hexdigest()
     old = {}
     try:
         stored = json.loads((cache / 'articles.json').read_text(encoding='utf-8'))

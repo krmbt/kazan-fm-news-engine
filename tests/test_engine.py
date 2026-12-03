@@ -90,6 +90,10 @@ def test_summary_extracts_complete_sentences(cfg):
 def test_insufficient_context(cfg):
     with pytest.raises(e.Rejected): e.summarize('Артист выпустил альбом.','Альбом',cfg)
 
+def test_clean_body_discards_rankings_and_headings():
+    prose='Музыкант представил новую запись на большом концерте в Москве.'
+    assert e.clean_body('Заголовок\n10. Исполнитель и название альбома\n'+prose+'\nЧитайте также другие новости на нашем сайте.', 'Заголовок')==prose
+
 def test_russian():
     assert e.russian(item()['summary'])
     assert not e.russian('The artist released a new album this morning. The recording features a large orchestra.')

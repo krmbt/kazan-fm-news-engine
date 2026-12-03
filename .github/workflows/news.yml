@@ -19,8 +19,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
-      pages: write
-      id-token: write
+      pages: read
     env:
       XDG_DATA_HOME: ${{ github.workspace }}/.cache/models
       XDG_CACHE_HOME: ${{ github.workspace }}/.cache/model-downloads
@@ -71,9 +70,20 @@ jobs:
         with:
           path: public
           retention-days: 1
-      - name: Deploy validated feed
-        id: deployment
-        uses: actions/deploy-pages@v5
+  # Official two-job Pages pattern: the deploy job starts only after the artifact is fully registered.
+  # If aggregation or validation failed above, nothing is uploaded and the previous site stays online.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy validated feed
+        id: deployment
+        uses: actions/deploy-pages@v5

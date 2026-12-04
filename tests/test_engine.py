@@ -9,6 +9,11 @@ import engine as e
 NOW = datetime(2026, 12, 3, 20, 0, tzinfo=timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def no_network_archive(monkeypatch):
+    monkeypatch.setattr(e, 'previous_archive', lambda cfg, cache: [])
+
+
 @pytest.fixture
 def cfg():
     return e.load_config(Path(__file__).resolve().parents[1] / 'config.yaml')
@@ -415,3 +420,31 @@ def test_fresh_story_outranks_older_one_in_same_category(cfg, monkeypatch):
     old.update(published=(now - timedelta(hours=20)).isoformat(), score=3)
     new.update(published=(now - timedelta(minutes=30)).isoformat(), score=0)
     assert e.select([old, new], cfg, now, 0)[0] is new
+
+
+def test_music_archive_keeps_music_for_half_a_year():
+    now = datetime(2026, 12, 4, tzinfo=timezone.utc)
+    old = dict(item(1), published=(now - timedelta(days=200)).isoformat())
+    kept = dict(item(2), published=(now - timedelta(days=30)).isoformat())
+    news = item(3, 'news')
+    fresh_music = item(4, 'rap_world')
+    out = e.music_archive([old, kept], [news, fresh_music, kept], now)
+    assert [a['url'] for a in out] == [fresh_music['url'], kept['url']]
+
+
+def test_artist_notes(tmp_path):
+    f = tmp_path / 'notes.yaml'
+    f.write_text('9mice:\n  - Любимый артист Босса.\nKai Angel: Один факт строкой.\nbad: 5\n', encoding='utf-8')
+    assert e.artist_notes(f) == {'9mice': ['Любимый артист Босса.'], 'Kai Angel': ['Один факт строкой.']}
+    assert e.artist_notes(tmp_path / 'missing.yaml') == {}
+
+
+def test_run_publishes_archive_and_notes(tmp_path, cfg, monkeypatch):
+    cfg['sources'] = [dict(cfg['sources'][1], enabled=True)]
+    cfg['min_publish_items'] = 1
+    monkeypatch.setattr(e, 'discover', lambda http, source: [{'link': 'https://rap.ru/news/1'}])
+    monkeypatch.setattr(e, 'extract', lambda *args: item(url='https://rap.ru/news/1'))
+    e.run(cfg, tmp_path / 'public', tmp_path / 'cache')
+    archive = __import__('json').loads((tmp_path / 'public' / 'music-archive.json').read_text())
+    assert [a['url'] for a in archive['items']] == ['https://rap.ru/news/1']
+    assert (tmp_path / 'public' / 'artist-notes.json').exists()

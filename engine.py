@@ -744,7 +744,7 @@ def status_page(status, base):
 <script>const t=Date.parse({json.dumps(status['last_success'])});document.getElementById('age').textContent=Date.now()-t>3*3600000?'Обновление задерживается: проверьте GitHub Actions.':'Расписание: каждые 30 минут; возможны задержки GitHub.';</script></main></html>'''
 
 
-def publish(items, cfg, output, statuses, now):
+def publish(items, cfg, output, statuses, now, extra=None):
     if len(items) < cfg.get('min_publish_items', 1):
         raise Rejected('too_few_articles_previous_feed_preserved')
     base = cfg['site_url'].rstrip('/')
@@ -765,6 +765,7 @@ def publish(items, cfg, output, statuses, now):
     staged['status.json'] = json.dumps(status, ensure_ascii=False, indent=2).encode()
     staged['index.html'] = status_page(status, base).encode()
     staged['.nojekyll'] = b''
+    staged.update(extra or {})
     tests = []
     for n in (120, 250, 500, 1000, 2000):
         prefix = f'ТЕСТ {n} символов. Это проверка совместимости, а не новость. '
@@ -779,6 +780,55 @@ def publish(items, cfg, output, statuses, now):
         tmp.write_bytes(data)
         os.replace(tmp, output / filename)
     return status
+
+
+ARCHIVE = 'music-archive.json'
+
+
+def music_archive(previous, items, now, days=180, cap=3000):
+    """Every accepted music story is kept for half a year, so the radio can recall what was
+    written about an artist long after the story left the 48-hour feeds."""
+    keep = {}
+    for a in list(previous or []) + [a for a in items if a.get('category') in MUSIC]:
+        try:
+            url, dt = str(a['url']), parse_date(a['published'])
+            if not url.startswith('https://') or not dt or dt < now - timedelta(days=days):
+                continue
+            keep[url] = {k: clean(a.get(k, ''))[:900] for k in ('title', 'summary', 'source', 'url', 'published', 'category')}
+        except (KeyError, TypeError):
+            continue
+    return sorted(keep.values(), key=lambda a: a['published'], reverse=True)[:cap]
+
+
+def previous_archive(cfg, cache):
+    """Last published archive (GitHub Pages), else the copy in the run cache. Never fatal."""
+    for loader in (lambda: requests.get(cfg['site_url'].rstrip('/') + '/' + ARCHIVE, timeout=15, headers={'User-Agent': UA}).json(),
+                   lambda: json.loads((cache / ARCHIVE).read_text(encoding='utf-8'))):
+        try:
+            data = loader()
+            if isinstance(data, dict) and isinstance(data.get('items'), list):
+                return data['items']
+        except Exception:
+            continue
+    return []
+
+
+def artist_notes(path):
+    """Hand-written facts from artist-notes.yaml: {artist: [fact, ...]}. Bad entries are skipped."""
+    try:
+        raw = yaml.safe_load(Path(path).read_text(encoding='utf-8')) or {}
+    except (OSError, yaml.YAMLError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for name, facts in raw.items():
+        facts = [facts] if isinstance(facts, str) else facts
+        if isinstance(facts, list):
+            good = [clean(f)[:400] for f in facts if isinstance(f, str) and clean(f)]
+            if good:
+                out[clean(name)[:100]] = good
+    return out
 
 
 def load_config(path):
@@ -849,7 +899,11 @@ def run(cfg, output, cache):
     selected = select(items, cfg, now)
     cache_data = dict(config_hash=key, articles=items, rejected=rejected, last_attempt=now.isoformat(), sources=statuses)
     (cache / 'articles.json').write_text(json.dumps(cache_data, ensure_ascii=False), encoding='utf-8')
-    result = publish(selected, cfg, output, statuses, now)
+    archive = dict(updated=now.isoformat(), items=music_archive(previous_archive(cfg, cache), items, now))
+    archive_bytes = json.dumps(archive, ensure_ascii=False).encode()
+    (cache / ARCHIVE).write_bytes(archive_bytes)
+    notes = json.dumps(artist_notes(cfg.get('artist_notes_file', 'artist-notes.yaml')), ensure_ascii=False).encode()
+    result = publish(selected, cfg, output, statuses, now, {ARCHIVE: archive_bytes, 'artist-notes.json': notes})
     LOG.info('Published %d stories; categories=%s music=%s%%', result['count'], result['categories'], result['music_share'])
     return result
 

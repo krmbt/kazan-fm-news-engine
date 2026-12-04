@@ -636,7 +636,9 @@ def rank(a, now):
     if a.get('day_only'):
         published = min(now, published + timedelta(hours=12))  # only the day is known: rank it as midday, not midnight
     age = (now - published).total_seconds() / 3600
-    return a.get('score', 0) + max(0.0, 3 - age / 12) - (1 if a.get('translated') else 0)
+    # Freshness dominates: a story from the last hour outranks yesterday's by ~10 points;
+    # only a favourite artist (+8) can keep an older story on top.
+    return a.get('score', 0) + 10 * max(0.0, 1 - age / 24) - (1 if a.get('translated') else 0)
 
 
 def select(items, cfg, now=None, offset=None):

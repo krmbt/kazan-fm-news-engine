@@ -406,3 +406,11 @@ def test_pronouns_and_teasers(cfg):
             'Первый выпуск нового сезона шоу «Ледниковый период» покажет Первый канал 6 декабря. ')
     picked = e.summarize(body, 'Никита Джигурда срежиссировал свой инфаркт', dict(cfg, max_quote_share=70))
     assert picked[0].startswith('Никита Джигурда') and not any('Самойлова' in s or 'Ледниковый' in s for s in picked)
+
+
+def test_fresh_story_outranks_older_one_in_same_category(cfg, monkeypatch):
+    monkeypatch.setattr(e, 'duplicate', lambda a, b: False)
+    now = datetime.now(timezone.utc)
+    old = distinct(1, 'rap_ru', published=(now - timedelta(hours=20)).isoformat(), score=3)
+    new = distinct(2, 'rap_ru', published=(now - timedelta(minutes=30)).isoformat(), score=0)
+    assert e.select([old, new], cfg, now, 0)[0] is new
